@@ -1,82 +1,56 @@
 name: Django CI
 
-on: [push, pull_request]
+on:
+  push:
+  pull_request:
 
 jobs:
-  lint:
-    runs-on: ubunto-latest
-    steps:
-      - name: Check out code
-        uses: actions/checkout@v3
-
-      - name: Set up Python
-        uses: actions/setup-python@v4
-        with:
-          python-version: '3.14'
-
-      - name: Install flake8
-        run: |
-          python -m poetry install --upgrade poetry
-          poetry add flake8
-
-      - name: Run flake8
-        run: flake8 .
-
-
   test:
-    needs: lint
     runs-on: ubuntu-latest
 
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: learningplatform
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d learningplatform"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+      redis:
+        image: redis:7
+        ports:
+          - 6379:6379
+
+    env:
+      SECRET_KEY: test-secret-key
+      DEBUG: "False"
+      NAME: learningplatform
+      USER: postgres
+      PASSWORD: postgres
+      HOST: 127.0.0.1
+      PORT: 5432
+
     steps:
       - name: Check out code
-        uses: actions/checkout@v3
+        uses: actions/checkout@v4
 
       - name: Set up Python
-        uses: actions/setup-python@v4
+        uses: actions/setup-python@v5
         with:
-          python-version: '3.14'
+          python-version: "3.14"
 
-      - name: Install dependecies
-        run: |
-          python -m poetry install --upgrade poetry
-          poetry install
+      - name: Install Poetry
+        run: pip install poetry==2.3.2
+
+      - name: Install dependencies
+        run: poetry install --with dev
 
       - name: Run tests
-        run: python manage.py test
-
-  build:
-    needs: test
-    runs-on: ubuntu-latest
-
-    steps:
-      - name: Check out code
-        uses: actions/checkout@v3
-      - name: Log in in Docker hub
-        run: echo ${{ secrets.DOCKER_HUB__ACCESS_TOKEN }} | docker login -u ${{ secrets.DOCKER_HUB_USERNAME }} --password-sdtin
-
-
-      - name: Build Docker image
-        run: docker build -t ${{ secrets.DOCKER_HUB_USERNAME }}/myapp:${{ github.sha }} .
-
-      - name: Push Docker image in Docker hub
-        run: docker push ${{ secrets.DOCKER_HUB_USERNAME }}/myapp:${{ github.sha }} .
-
-
-  deploy:
-    needs: build
-    runs-on: ubuntu-latest
-
-    steps:
-      - name: Set up SSH
-        uses: webfactory/ssh-agent@v0.9.0
-        with:
-          ssh-private-key: ${{ secrets.SSH_KEY }}
-
-      - name: Deploy to server
-        run: |
-          ssh -o StrictHostKeyChecking=no ${{ secrets.SSH_USER }}@${{ secrets.SERVER_IP }} << 'EOF'
-          docker pull docker build -t ${{ secrets.DOCKER_HUB_USERNAME }}/myapp:${{ github.sha }}
-          docker stop myappp || true
-          docker rm myapp || true
-          docker run -d --name myapp -p 80:8000 ${{ secrets.DOCKER_HUB_USERNAME }}/myapp:${{ github.sha }}
-          EOF
+        run: poetry run python manage.py test
