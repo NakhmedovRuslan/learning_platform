@@ -1,3 +1,4 @@
+
 name: Django CI
 
 on:
@@ -30,6 +31,7 @@ jobs:
 
     env:
       SECRET_KEY: test-secret-key
+      STRIPE_API_KEY: sk_test_dummy_key_for_ci
       DEBUG: "False"
       NAME: learningplatform
       USER: postgres
