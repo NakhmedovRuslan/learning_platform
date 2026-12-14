@@ -14,7 +14,7 @@ class LessonTestCase(APITestCase):
             email="test@mail.com", password="123qweQWE"
         )
         self.course = Course.objects.create(
-            name="Test course", description="test course description", owner=self.user
+            name="Test course", description="test course description", owner=self.user, price=1000,
         )
         self.lesson = Lesson.objects.create(
             name="Test lesson",
